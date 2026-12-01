@@ -111,6 +111,8 @@ def render_scene(
     bg_start: float = 0.0,
     bg_end: float | None = None,
     bg_fade: float = 0.45,
+    bg_fallback_color: str = "#111214",
+    query: str | None = None,
     audio_path: str | None = None,
     sfx_json: str | None = None,
     music_path: str | None = None,
@@ -130,6 +132,15 @@ def render_scene(
 
     server, port = _start_local_server(serve_root)
     url = f"http://127.0.0.1:{port}/{rel_url}"
+    if query:
+        url += ("&" if "?" in url else "?") + query.lstrip("?")
+
+    hx = bg_fallback_color.lstrip("#")
+    if len(hx) == 6:
+        r_f, g_f, b_f = int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16)
+    else:
+        r_f, g_f, b_f = 17, 18, 20
+    fallback_bgr = np.array([b_f, g_f, r_f], dtype=np.float32)
 
     bg_cap = None
     bg_fps = 30.0
@@ -167,7 +178,7 @@ def render_scene(
 
             cdp = context.new_cdp_session(page)
             if bg_video:
-                page.evaluate("document.body.classList.add('transparent-bg');")
+                page.evaluate("document.documentElement.style.background = 'transparent'; document.body.classList.add('transparent-bg');")
                 cdp.send(
                     "Emulation.setDefaultBackgroundColorOverride",
                     {"color": {"r": 0, "g": 0, "b": 0, "a": 0}},
@@ -175,8 +186,11 @@ def render_scene(
 
             def capture_at(ts: float) -> np.ndarray:
                 page.evaluate(f"window.__renderFrame({ts:.6f});")
-                res = cdp.send("Page.captureScreenshot", {"format": "png", "fromSurface": True})
-                raw_png = base64.b64decode(res["data"])
+                if bg_video:
+                    raw_png = page.screenshot(type="png", omit_background=True)
+                else:
+                    res = cdp.send("Page.captureScreenshot", {"format": "png", "fromSurface": True})
+                    raw_png = base64.b64decode(res["data"])
                 img = _decode_png_bytes(raw_png, alpha=bool(bg_video))
                 if img.shape[1] != width or img.shape[0] != height:
                     img = cv2.resize(img, (width, height), interpolation=cv2.INTER_AREA)
@@ -211,18 +225,19 @@ def render_scene(
                 if bg_end is not None and ts > bg_end - bg_fade:
                     bg_alpha = float(np.clip((bg_end - ts) / max(1e-3, bg_fade), 0.0, 1.0))
 
-                dm_deep = np.array([21, 9, 4], dtype=np.float32)  # BGR #040915
                 if bg_alpha > 0.001:
                     raw_bg = _read_bg_at_time(bg_cap, bg_fps, bg_start + ts, bg_last)
                     if raw_bg is not None:
                         bg_last = raw_bg
                         bg_fit = _cover_resize(raw_bg, width, height).astype(np.float32)
                     else:
-                        bg_fit = np.broadcast_to(dm_deep, (height, width, 3)).copy()
-                    base = bg_fit * bg_alpha + dm_deep * (1.0 - bg_alpha)
+                        bg_fit = np.broadcast_to(fallback_bgr, (height, width, 3)).copy()
+                    base = bg_fit * bg_alpha + fallback_bgr * (1.0 - bg_alpha)
                 else:
-                    base = np.broadcast_to(dm_deep, (height, width, 3)).copy()
+                    base = np.broadcast_to(fallback_bgr, (height, width, 3)).copy()
 
+                if fg.shape[2] < 4:
+                    return fg[:, :, :3]
                 fg_rgb = fg[:, :, :3].astype(np.float32)
                 fg_a = (fg[:, :, 3:4].astype(np.float32)) / 255.0
                 comp = fg_rgb * fg_a + base * (1.0 - fg_a)
@@ -343,6 +358,8 @@ def main() -> None:
     ap.add_argument("--bg-start", type=float, default=0.0)
     ap.add_argument("--bg-end", type=float, default=None)
     ap.add_argument("--bg-fade", type=float, default=0.45)
+    ap.add_argument("--bg-fallback-color", default="#111214")
+    ap.add_argument("--query", default=None, help="Optional URL query string appended to scene URL")
     ap.add_argument("--audio", help="Optional voiceover track (preserved at 1.00x)")
     ap.add_argument("--sfx-json", help="Optional JSON SFX cue sheet")
     ap.add_argument("--music", help="Optional background music track")
@@ -372,6 +389,8 @@ def main() -> None:
         bg_start=args.bg_start,
         bg_end=args.bg_end,
         bg_fade=args.bg_fade,
+        bg_fallback_color=args.bg_fallback_color,
+        query=args.query,
         audio_path=args.audio,
         sfx_json=args.sfx_json,
         music_path=args.music,

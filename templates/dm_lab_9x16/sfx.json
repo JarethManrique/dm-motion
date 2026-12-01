@@ -1,0 +1,11 @@
+{
+  "cues": [
+    { "t": 0.04, "type": "sub_hit", "gain": 0.50 },
+    { "t": 0.42, "type": "tick", "freq": 1220, "gain": 0.30 },
+    { "t": 1.95, "type": "whoosh", "dur": 0.55, "gain": 0.42 },
+    { "t": 2.72, "type": "tick", "freq": 1350, "gain": 0.34 },
+    { "t": 3.05, "type": "tick", "freq": 1500, "gain": 0.32 },
+    { "t": 4.50, "type": "whoosh", "dur": 0.52, "gain": 0.42 },
+    { "t": 5.20, "type": "chime", "dur": 0.48, "gain": 0.45 }
+  ]
+}

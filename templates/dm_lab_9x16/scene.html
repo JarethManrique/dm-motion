@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Desmenuzando Mitos — Industrial Lab 9:16</title>
+  <link rel="stylesheet" href="/engine/web/themes/dm-lab.css" />
+  <style>
+    .world-canvas {
+      width: 4200px;
+      height: 4000px;
+      position: relative;
+    }
+
+    .station-zone {
+      position: absolute;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+    }
+
+    /* Station 1 centered at (540, 960) -> transparent over real video hook */
+    #st-hook {
+      left: 0px;
+      top: 0px;
+    }
+
+    /* Station 2 centered at (2250, 960) -> transparent over matte graphite world (or light paper via ?paper=1) */
+    #st-evidence {
+      left: 1710px;
+      top: 0px;
+      background: transparent;
+    }
+
+    /* Station 3 centered at (2250, 3050) -> transparent over matte graphite world */
+    #st-verdict {
+      left: 1710px;
+      top: 2090px;
+      background: transparent;
+    }
+
+    /* Top & bottom editorial scrim over real video hook keeping lens center crisp */
+    .hook-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(17, 18, 20, 0.82) 0%,
+        rgba(17, 18, 20, 0.56) 28%,
+        rgba(17, 18, 20, 0.14) 50%,
+        rgba(17, 18, 20, 0.18) 68%,
+        rgba(17, 18, 20, 0.86) 100%
+      );
+      pointer-events: none;
+    }
+
+    .viewfinder-svg {
+      position: absolute;
+      left: 64px;
+      top: 326px;
+      width: 846px;
+      height: 980px;
+      pointer-events: none;
+    }
+
+    .hook-content {
+      position: absolute;
+      left: 64px;
+      top: 374px;
+      width: 846px;
+    }
+
+    .tag-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .spec-pill {
+      display: inline-block;
+      padding: 5px 12px;
+      background: var(--lab-accent);
+      color: #111214;
+      font-family: var(--lab-font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      border-radius: 2px;
+    }
+
+    .telemetry {
+      font-size: 20px;
+      color: rgba(243, 242, 238, 0.72);
+    }
+
+    .hook-h1 {
+      font-size: 80px;
+      line-height: 0.98;
+      letter-spacing: -0.5px;
+      margin: 18px 0 22px 0;
+      text-shadow: 0 6px 26px rgba(0, 0, 0, 0.65);
+    }
+
+    .accent { color: var(--lab-accent); }
+
+    .hook-sub {
+      font-size: 22px;
+      color: rgba(243, 242, 238, 0.86);
+      margin-top: 16px;
+    }
+
+    /* Station 2 open-canvas engineering data layout */
+    .ev-content {
+      position: absolute;
+      left: 64px;
+      top: 375px;
+      width: 846px;
+    }
+
+    .kicker {
+      font-size: 22px;
+      color: var(--lab-muted);
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .hero-stat {
+      display: flex;
+      align-items: flex-end;
+      gap: 28px;
+      margin: 34px 0 38px 0;
+    }
+
+    .hero-num {
+      font-size: 152px;
+      line-height: 0.84;
+      font-weight: 700;
+      color: var(--lab-accent);
+      letter-spacing: -3px;
+    }
+
+    .hero-desc {
+      font-size: 40px;
+      line-height: 1.05;
+      font-weight: 700;
+      padding-bottom: 10px;
+    }
+
+    .ruler-group {
+      margin-top: 26px;
+      padding: 28px 0 18px 0;
+      border-top: 1px solid var(--lab-line);
+      border-bottom: 1px solid var(--lab-line);
+    }
+
+    .bar-block {
+      margin-bottom: 34px;
+    }
+
+    .bar-block:last-child {
+      margin-bottom: 18px;
+    }
+
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 12px;
+    }
+
+    .bar-name {
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .bar-num {
+      font-size: 44px;
+      font-weight: 700;
+    }
+
+    .bar-rail {
+      width: 100%;
+      height: 22px;
+      background: rgba(142, 146, 153, 0.16);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .bar-solid-orange {
+      height: 100%;
+      background: var(--lab-accent);
+      border-radius: 2px;
+    }
+
+    .bar-solid-gray {
+      height: 100%;
+      background: #7A7F87;
+      border-radius: 2px;
+    }
+
+    .ruler-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 19px;
+      color: var(--lab-muted);
+      margin-top: 16px;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(142, 146, 153, 0.3);
+    }
+
+    .source-line {
+      margin-top: 26px;
+      font-size: 19px;
+      color: var(--lab-muted);
+    }
+
+    /* Station 3 editorial split verdict */
+    .verdict-content {
+      position: absolute;
+      left: 64px;
+      top: 410px;
+      width: 846px;
+    }
+
+    .v-block-mito {
+      margin-top: 38px;
+      padding-bottom: 38px;
+      border-bottom: 1px solid var(--lab-line);
+    }
+
+    .v-tag-mito {
+      color: var(--lab-mito);
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .v-text-mito {
+      font-size: 44px;
+      line-height: 1.15;
+      color: #A6ABB2;
+      text-decoration: line-through;
+      text-decoration-color: var(--lab-mito);
+      text-decoration-thickness: 2px;
+      margin: 16px 0 0 0;
+    }
+
+    .v-block-real {
+      margin-top: 42px;
+      padding-left: 28px;
+      border-left: 5px solid var(--lab-real);
+    }
+
+    .v-tag-real {
+      color: var(--lab-real);
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .v-text-real {
+      font-size: 52px;
+      line-height: 1.1;
+      color: var(--lab-ink);
+      margin: 18px 0 0 0;
+    }
+
+    /* Wire connectors linking stations continuously */
+    .world-wires {
+      position: absolute;
+      inset: 0;
+      width: 4200px;
+      height: 4000px;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="lab-stage" id="stage">
+    <div id="dots-bg" class="lab-dots"></div>
+
+    <!-- Minimal corner studio tag -->
+    <div class="lab-brand">
+      <span class="lab-brand-sq"></span>
+      <span class="lab-brand-text">Desmenuzando Mitos</span>
+    </div>
+
+    <div id="camera-tilt" class="lab-camera-tilt">
+      <div id="world" class="lab-world world-canvas">
+        <svg class="world-wires" viewBox="0 0 4200 4000">
+          <path id="trace-1" d="M 910 960 L 1760 960" stroke="#FF5420" stroke-width="3" fill="none" />
+          <path id="trace-2" d="M 2250 1350 L 2250 2500" stroke="#FF5420" stroke-width="3" fill="none" />
+        </svg>
+
+        <!-- STATION 1: Hybrid Real-Video Hook with Minimal Technical HUD -->
+        <section id="st-hook" class="station-zone">
+          <div class="hook-scrim" id="hook-scrim"></div>
+          <svg class="viewfinder-svg" viewBox="0 0 846 980">
+            <!-- Corner registration brackets -->
+            <path d="M 0 28 L 0 0 L 28 0" stroke="rgba(243,242,238,0.45)" stroke-width="2" fill="none" />
+            <path d="M 818 0 L 846 0 L 846 28" stroke="rgba(243,242,238,0.45)" stroke-width="2" fill="none" />
+            <path d="M 0 952 L 0 980 L 28 980" stroke="rgba(243,242,238,0.45)" stroke-width="2" fill="none" />
+            <path d="M 818 980 L 846 980 L 846 952" stroke="rgba(243,242,238,0.45)" stroke-width="2" fill="none" />
+            <!-- Center crosshair -->
+            <line x1="408" y1="680" x2="438" y2="680" stroke="rgba(255,84,32,0.75)" stroke-width="2" />
+            <line x1="423" y1="665" x2="423" y2="695" stroke="rgba(255,84,32,0.75)" stroke-width="2" />
+          </svg>
+
+          <div class="hook-content">
+            <div class="tag-row">
+              <span class="spec-pill">MITO // 01</span>
+              <span class="lab-mono telemetry" id="rec-code">REC // 00:00:18 · LPDDR5X</span>
+            </div>
+            <div class="lab-rule"></div>
+            <h1 class="lab-display hook-h1">
+              ¿MÁS RAM HACE <span class="accent">MÁS RÁPIDO</span> TU TELÉFONO?
+            </h1>
+            <div class="lab-rule"></div>
+            <div class="lab-mono hook-sub">4 GB VS 12 GB — PRUEBA DE HARDWARE</div>
+          </div>
+        </section>
+
+        <!-- STATION 2: Open-Canvas Engineering Data -->
+        <section id="st-evidence" class="station-zone">
+          <div class="ev-content">
+            <div class="lab-mono kicker">
+              <span>02 // ANCHO DE BANDA REAL</span>
+              <span class="lab-muted">MÓVIL 64-BIT</span>
+            </div>
+            <div class="lab-rule"></div>
+
+            <div class="hero-stat">
+              <div class="hero-num">16×</div>
+              <div class="lab-display hero-desc">
+                MÁS VELOZ QUE EL ALMACENAMIENTO INTERNO
+              </div>
+            </div>
+
+            <div class="ruler-group">
+              <div class="bar-block">
+                <div class="bar-meta">
+                  <span class="lab-mono bar-name">RAM LPDDR5X</span>
+                  <span class="lab-display bar-num accent" id="num-ram">68.0 GB/s</span>
+                </div>
+                <div class="bar-rail">
+                  <div class="bar-solid-orange" id="bar-ram" style="width: 90.6%;"></div>
+                </div>
+              </div>
+
+              <div class="bar-block">
+                <div class="bar-meta">
+                  <span class="lab-mono bar-name lab-muted">FLASH UFS 4.0</span>
+                  <span class="lab-display bar-num lab-muted" id="num-ufs">4.2 GB/s</span>
+                </div>
+                <div class="bar-rail">
+                  <div class="bar-solid-gray" id="bar-ufs" style="width: 5.6%;"></div>
+                </div>
+              </div>
+
+              <div class="lab-mono ruler-ticks">
+                <span>0</span>
+                <span>25 GB/s</span>
+                <span>50 GB/s</span>
+                <span>75 GB/s</span>
+              </div>
+            </div>
+
+            <div class="lab-mono source-line">
+              FUENTE: SAMSUNG SEMICONDUCTOR · AOSP LMKD / ZRAM
+            </div>
+          </div>
+        </section>
+
+        <!-- STATION 3: Sober Editorial Verdict -->
+        <section id="st-verdict" class="station-zone">
+          <div class="verdict-content">
+            <div class="lab-mono kicker">
+              <span>03 // CONCLUSIÓN TÉCNICA</span>
+              <span>VERIFICADO</span>
+            </div>
+            <div class="lab-rule"></div>
+
+            <div class="v-block-mito" id="v-mito">
+              <div class="lab-mono v-tag-mito">MITO ✗</div>
+              <p class="lab-display v-text-mito">
+                Más RAM acelera tu procesador y duplica los FPS
+              </p>
+            </div>
+
+            <div class="v-block-real" id="v-real">
+              <div class="lab-mono v-tag-real">REALIDAD ✓</div>
+              <p class="lab-display v-text-real">
+                Evita cierres en segundo plano; el <span class="accent">chip</span> marca la velocidad.
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Floating safe-zone subtitles -->
+    <div id="captions" class="lab-caption-floating"></div>
+
+    <!-- Subtle film grain layer -->
+    <div class="lab-grain"></div>
+  </div>
+
+  <script src="/engine/web/motion.js"></script>
+  <script>
+    (function () {
+      var M = window.Motion;
+      var worldEl = document.getElementById('world');
+      var tiltEl = document.getElementById('camera-tilt');
+      var dotsEl = document.getElementById('dots-bg');
+      var stEv = document.getElementById('st-evidence');
+      var trace1 = document.getElementById('trace-1');
+      var trace2 = document.getElementById('trace-2');
+      var hookScrim = document.getElementById('hook-scrim');
+      var numRam = document.getElementById('num-ram');
+      var numUfs = document.getElementById('num-ufs');
+      var barRam = document.getElementById('bar-ram');
+      var barUfs = document.getElementById('bar-ufs');
+      var recCode = document.getElementById('rec-code');
+      var vReal = document.getElementById('v-real');
+
+      // Optional URL query ?paper=1 to preview Station 2 on warm technical paper (#EFECE6)
+      var params = new URLSearchParams(window.location.search);
+      var paperMode = params.get('paper') === '1';
+
+      var camera = new M.CameraRig([
+        { t: 0.00, x: 540,  y: 960,  scale: 1.00 },
+        { t: 1.90, x: 540,  y: 960,  scale: 1.02, ease: M.easeInOutCubic },
+        { t: 2.35, x: 1395, y: 960,  scale: 0.88, ease: M.easeInOutCubic },
+        { t: 2.80, x: 2250, y: 960,  scale: 1.00, ease: M.easeInOutCubic },
+        { t: 4.45, x: 2250, y: 960,  scale: 1.01, ease: M.easeInOutCubic },
+        { t: 4.85, x: 2250, y: 2005, scale: 0.88, ease: M.easeInOutCubic },
+        { t: 5.25, x: 2250, y: 3050, scale: 1.00, ease: M.easeInOutCubic },
+        { t: 7.00, x: 2250, y: 3050, scale: 1.02, ease: M.easeOutCubic }
+      ], { width: 1080, height: 1920 });
+
+      var words = [
+        { word: '¿Más', start: 0.10, end: 0.38 },
+        { word: 'RAM', start: 0.38, end: 0.72 },
+        { word: 'hace', start: 0.72, end: 0.96 },
+        { word: 'más', start: 0.96, end: 1.20 },
+        { word: 'rápido', start: 1.20, end: 1.56 },
+        { word: 'tu', start: 1.56, end: 1.72 },
+        { word: 'teléfono?', start: 1.72, end: 2.15 },
+        { word: 'La', start: 2.40, end: 2.58 },
+        { word: 'RAM', start: 2.58, end: 2.95 },
+        { word: 'mueve', start: 2.95, end: 3.30 },
+        { word: 'datos', start: 3.30, end: 3.68 },
+        { word: '16x', start: 3.68, end: 4.02 },
+        { word: 'más', start: 4.02, end: 4.22 },
+        { word: 'rápido.', start: 4.22, end: 4.44 },
+        { word: 'Pero', start: 5.15, end: 5.38 },
+        { word: 'el', start: 5.32, end: 5.48 },
+        { word: 'chip', start: 5.48, end: 5.88 },
+        { word: 'manda.', start: 5.88, end: 6.75 }
+      ];
+
+      var captions = new M.CaptionOverlay(document.getElementById('captions'), words);
+
+      M.defineScene({
+        duration: 7.0,
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        render: function (t) {
+          var cam = camera.apply(worldEl, t, tiltEl);
+          camera.applyParallax(dotsEl, cam, 0.18);
+          dotsEl.style.opacity = String(M.segment(t, 1.95, 2.55, M.easeInOutCubic));
+          hookScrim.style.opacity = String(1 - M.segment(t, 1.85, 2.12, M.easeOutCubic));
+
+          if (paperMode && t >= 2.4 && t <= 4.7) {
+            stEv.classList.add('lab-light-surface');
+            document.body.classList.add('paper-active');
+          } else {
+            stEv.classList.remove('lab-light-surface');
+            document.body.classList.remove('paper-active');
+          }
+
+          var secInt = Math.floor(t);
+          var fnum = String(Math.floor(t * 30) % 30).padStart(2, '0');
+          recCode.textContent = 'REC // 00:0' + secInt + ':' + fnum + ' · LPDDR5X';
+
+          M.drawPath(trace1, M.segment(t, 1.90, 2.75, M.easeInOutCubic));
+          M.drawPath(trace2, M.segment(t, 4.45, 5.20, M.easeInOutCubic));
+
+          var pRam = M.segment(t, 2.70, 3.55, M.easeOutCubic);
+          var pUfs = M.segment(t, 2.85, 3.55, M.easeOutCubic);
+          barRam.style.width = (pRam * 90.6).toFixed(1) + '%';
+          barUfs.style.width = (pUfs * 5.6).toFixed(1) + '%';
+          numRam.textContent = M.counter(t, 2.70, 0.85, 0, 68.0, 1) + ' GB/s';
+          numUfs.textContent = M.counter(t, 2.85, 0.70, 0, 4.2, 1) + ' GB/s';
+
+          var realIn = M.spring(t - 5.15, { stiffness: 240, damping: 31 }); // critically damped: crisp, zero bounce
+          vReal.style.opacity = String(M.clamp(realIn, 0, 1));
+          vReal.style.transform = 'translateY(' + M.lerp(24, 0, M.clamp(realIn, 0, 1)).toFixed(1) + 'px)';
+
+          captions.render(t);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -46,7 +46,9 @@ html, body {
   text-rendering: geometricPrecision;
 }
 
-body.transparent-bg {
+html:has(body.transparent-bg),
+body.transparent-bg,
+body.transparent-bg .dm-stage {
   background: transparent !important;
 }
 

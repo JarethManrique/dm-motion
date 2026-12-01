@@ -1,0 +1,209 @@
+@font-face {
+  font-family: 'Oswald';
+  src: url('/assets/fonts/Oswald.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+
+:root {
+  --lab-bg: #111214;
+  --lab-surface: #1A1C20;
+  --lab-ink: #F3F2EE;
+  --lab-muted: #8E9299;
+  --lab-accent: #FF5420;
+  --lab-mito: #D94B43;
+  --lab-real: #34C77B;
+  --lab-line: rgba(243, 242, 238, 0.16);
+  --lab-font-display: 'Bahnschrift', 'Oswald', sans-serif;
+  --lab-font-mono: 'Consolas', 'Cascadia Mono', monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  animation: none !important;
+  transition: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--lab-bg);
+  color: var(--lab-ink);
+  font-family: var(--lab-font-display);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+html:has(body.transparent-bg),
+body.transparent-bg,
+body.transparent-bg .lab-stage {
+  background: transparent !important;
+}
+
+.lab-stage {
+  position: relative;
+  width: 1080px;
+  height: 1920px;
+  overflow: hidden;
+  perspective: 1600px;
+  perspective-origin: 50% 50%;
+  background: var(--lab-bg);
+}
+
+body.transparent-bg .lab-stage {
+  background: transparent;
+}
+
+/* Subtle anodized dot-matrix background texture */
+.lab-dots {
+  position: absolute;
+  inset: -400px;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(243, 242, 238, 0.085) 1px, transparent 1px);
+  background-size: 40px 40px;
+  will-change: transform;
+}
+
+/* Subtle deterministic film grain overlay */
+.lab-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+}
+
+.lab-camera-tilt {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.lab-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* Minimal top-left studio mark (safe zone y >= 255) */
+.lab-brand {
+  position: absolute;
+  top: 270px;
+  left: 64px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.lab-brand-sq {
+  width: 14px;
+  height: 14px;
+  background: var(--lab-accent);
+  border-radius: 2px;
+}
+
+.lab-brand-text {
+  font-family: var(--lab-font-mono);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: rgba(243, 242, 238, 0.88);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+
+.lab-mono {
+  font-family: var(--lab-font-mono);
+  text-transform: uppercase;
+  letter-spacing: 2.2px;
+}
+
+.lab-display {
+  font-family: var(--lab-font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.lab-rule {
+  width: 100%;
+  height: 1px;
+  background: var(--lab-line);
+}
+
+/* Floating captions without heavy card box (safe zone y: 1405..1565, x: 64..910) */
+.lab-caption-floating {
+  position: absolute;
+  left: 64px;
+  right: 170px;
+  top: 1405px;
+  min-height: 140px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 8px 10px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.lab-caption-floating .dm-caption-word {
+  display: inline-block;
+  font-family: var(--lab-font-display);
+  font-size: 58px;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: rgba(243, 242, 238, 0.92);
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.96), 0 2px 6px rgba(0, 0, 0, 0.96);
+}
+
+.lab-caption-floating .dm-caption-word--past {
+  color: var(--lab-ink);
+}
+
+.lab-caption-floating .dm-caption-word--active {
+  color: var(--lab-accent);
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.98), 0 2px 6px rgba(0, 0, 0, 0.98);
+}
+
+/* Optional Light Technical Paper surface modifier */
+.lab-light-surface {
+  background: #EFECE6 !important;
+  color: #141517 !important;
+}
+
+.lab-light-surface .lab-rule {
+  background: rgba(20, 21, 23, 0.18);
+}
+
+.lab-light-surface .lab-muted {
+  color: #5A5E66 !important;
+}
+
+body.paper-active .lab-brand-text {
+  color: #141517;
+  text-shadow: none;
+}
+
+body.paper-active .lab-caption-floating .dm-caption-word {
+  color: rgba(20, 21, 23, 0.85);
+  text-shadow: 0 2px 10px rgba(239, 236, 230, 0.9);
+}
+
+body.paper-active .lab-caption-floating .dm-caption-word--active {
+  color: var(--lab-accent);
+}
