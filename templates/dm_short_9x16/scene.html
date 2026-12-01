@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>DM Motion — Demo 9:16 One-Take</title>
+  <link rel="stylesheet" href="/engine/web/themes/dm.css" />
+  <style>
+    .world-canvas {
+      width: 4200px;
+      height: 4000px;
+      position: relative;
+    }
+
+    .circuit-svg {
+      position: absolute;
+      inset: 0;
+      width: 4200px;
+      height: 4000px;
+      pointer-events: none;
+    }
+
+    .station {
+      position: absolute;
+      width: 830px;
+      padding: 40px 42px;
+    }
+
+    /* Station 1 centered at (600, 960) -> screen x: 80..910, y: 425..1240 */
+    #station-1 {
+      left: 140px;
+      top: 425px;
+    }
+
+    /* Station 2 centered at (2250, 960) -> 1650px east, zero bleed with Station 1 or 3 */
+    #station-2 {
+      left: 1790px;
+      top: 425px;
+    }
+
+    /* Station 3 centered at (2250, 3050) -> 2090px south, zero bleed with Station 2 */
+    #station-3 {
+      left: 1790px;
+      top: 2540px;
+    }
+
+    .headline-lg {
+      font-size: 74px;
+      letter-spacing: 0.5px;
+      margin-top: 22px;
+      margin-bottom: 18px;
+    }
+
+    .accent-yellow { color: var(--dm-yellow); }
+    .accent-cyan { color: var(--dm-cyan); }
+    .accent-green { color: var(--dm-green); }
+
+    .subcopy {
+      font-size: 32px;
+      color: var(--dm-muted);
+      letter-spacing: 0.8px;
+      margin: 0 0 26px 0;
+    }
+
+    .chip-illustration {
+      width: 100%;
+      height: 290px;
+      display: block;
+    }
+
+    .metric-row {
+      margin-top: 28px;
+    }
+
+    .metric-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      margin-bottom: 12px;
+    }
+
+    .metric-val {
+      font-size: 46px;
+      color: var(--dm-cyan);
+    }
+
+    .metric-val--amber {
+      color: var(--dm-yellow);
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 44px;
+      border-radius: 14px;
+      background: rgba(4, 9, 21, 0.9);
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      padding: 5px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 9px;
+      width: 0%;
+    }
+
+    .bar-fill--cyan {
+      background: linear-gradient(90deg, #1ea7c9, #38d9d9);
+      box-shadow: 0 0 24px rgba(56, 217, 217, 0.5);
+    }
+
+    .bar-fill--amber {
+      background: linear-gradient(90deg, #d89b18, #f5c428);
+      box-shadow: 0 0 20px rgba(245, 196, 40, 0.4);
+    }
+
+    .hand-note {
+      margin-top: 30px;
+      padding: 16px 22px;
+      border-left: 5px solid var(--dm-yellow);
+      background: rgba(245, 196, 40, 0.08);
+      border-radius: 0 16px 16px 0;
+      font-size: 34px;
+      color: var(--dm-yellow);
+    }
+
+    .verdict-box {
+      padding: 28px 30px;
+      border-radius: 22px;
+      margin-top: 24px;
+    }
+
+    .verdict-box--mito {
+      background: rgba(255, 90, 95, 0.10);
+      border: 2px solid rgba(255, 90, 95, 0.55);
+    }
+
+    .verdict-box--realidad {
+      background: rgba(95, 210, 120, 0.14);
+      border: 2px solid var(--dm-green);
+      box-shadow: 0 0 36px rgba(95, 210, 120, 0.22);
+    }
+
+    .verdict-text {
+      font-size: 42px;
+      font-weight: 700;
+      line-height: 1.18;
+      margin: 14px 0 0 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="dm-stage">
+    <div id="parallax-grid" class="dm-parallax-bg"></div>
+
+    <!-- Corner Brand Tag (safe zone y >= 255) -->
+    <div class="dm-brand-tag">
+      <span class="dm-brand-dot" id="brand-dot"></span>
+      <span class="dm-brand-text">Desmenuzando <span>Mitos</span></span>
+    </div>
+
+    <div id="camera-tilt" class="dm-camera-tilt">
+      <div id="world" class="dm-world world-canvas">
+        <!-- Connected SVG Circuit Highway linking all 3 spaced stations -->
+        <svg class="circuit-svg" viewBox="0 0 4200 4000">
+          <!-- Static faint copper rails -->
+          <path d="M 970 840 C 1280 840, 1480 840, 1790 840" fill="none" stroke="rgba(56,217,217,0.16)" stroke-width="8" stroke-linecap="round" />
+          <path d="M 2205 1230 C 2205 1660, 2205 2100, 2205 2540" fill="none" stroke="rgba(245,196,40,0.16)" stroke-width="8" stroke-linecap="round" />
+
+          <!-- Animated lit bus lines drawn dynamically with camera travel -->
+          <path id="bus-1" d="M 970 840 C 1280 840, 1480 840, 1790 840" fill="none" stroke="#38D9D9" stroke-width="10" stroke-linecap="round" />
+          <path id="bus-2" d="M 2205 1230 C 2205 1660, 2205 2100, 2205 2540" fill="none" stroke="#F5C428" stroke-width="10" stroke-linecap="round" />
+
+          <!-- Station Junction Nodes -->
+          <circle cx="970" cy="840" r="14" fill="#38D9D9" />
+          <circle cx="1790" cy="840" r="14" fill="#38D9D9" />
+          <circle cx="2205" cy="1230" r="14" fill="#F5C428" />
+          <circle cx="2205" cy="2540" r="14" fill="#5FD278" />
+        </svg>
+
+        <!-- STATION 1: Immediate Frame-0 Hook -->
+        <section id="station-1" class="dm-card station">
+          <div class="dm-badge dm-badge--mito">MITO #1</div>
+          <h1 class="dm-title headline-lg">
+            ¿MÁS <span class="accent-yellow">RAM</span> HACE MÁS RÁPIDO TU TELÉFONO?
+          </h1>
+          <p class="subcopy">12 GB vs 4 GB · LO QUE REALMENTE PASA ADENTRO</p>
+
+          <svg class="chip-illustration" viewBox="0 0 740 270">
+            <rect x="20" y="25" width="700" height="220" rx="22" fill="rgba(4,9,21,0.88)" stroke="rgba(56,217,217,0.35)" stroke-width="3" />
+            <rect id="soc-box" x="75" y="65" width="140" height="140" rx="16" fill="#0e2449" stroke="#F5C428" stroke-width="4" />
+            <text x="145" y="130" text-anchor="middle" fill="#F5C428" font-family="Oswald" font-size="34" font-weight="700">CPU</text>
+            <text x="145" y="168" text-anchor="middle" fill="#ECF0F2" font-family="Oswald" font-size="22">PROCESADOR</text>
+
+            <path id="ram-bus-a" d="M 215 110 L 425 110" stroke="#38D9D9" stroke-width="6" stroke-linecap="round" />
+            <path id="ram-bus-b" d="M 215 160 L 425 160" stroke="#5FD278" stroke-width="6" stroke-linecap="round" />
+            <circle id="pulse-a" cx="240" cy="110" r="8" fill="#F5C428" />
+            <circle id="pulse-b" cx="400" cy="160" r="8" fill="#5FD278" />
+
+            <rect x="425" y="55" width="235" height="160" rx="16" fill="#102a52" stroke="#38D9D9" stroke-width="4" />
+            <text x="542" y="118" text-anchor="middle" fill="#38D9D9" font-family="Oswald" font-size="38" font-weight="700">LPDDR5X RAM</text>
+            <text x="542" y="164" text-anchor="middle" fill="#ECF0F2" font-family="Oswald" font-size="24">MESA DE TRABAJO</text>
+          </svg>
+        </section>
+
+        <!-- STATION 2: Primary-Source Speed Comparison -->
+        <section id="station-2" class="dm-card station">
+          <div class="dm-badge dm-badge--realidad">DATO VERIFICADO</div>
+          <h2 class="dm-title headline-lg" style="font-size: 62px;">
+            ANCHO DE BANDA <span class="accent-cyan">REAL</span>
+          </h2>
+          <p class="subcopy">VELOCIDAD DE TRANSFERENCIA EN MÓVIL</p>
+
+          <div class="metric-row">
+            <div class="metric-head">
+              <span>RAM LPDDR5X</span>
+              <span class="metric-val" id="val-ram">0.0 GB/s</span>
+            </div>
+            <div class="bar-track">
+              <div id="bar-ram" class="bar-fill bar-fill--cyan"></div>
+            </div>
+          </div>
+
+          <div class="metric-row">
+            <div class="metric-head">
+              <span>ALMACENAMIENTO UFS 4.0</span>
+              <span class="metric-val metric-val--amber" id="val-ufs">0.0 GB/s</span>
+            </div>
+            <div class="bar-track">
+              <div id="bar-ufs" class="bar-fill bar-fill--amber"></div>
+            </div>
+          </div>
+
+          <div id="hand-note" class="hand-note dm-hand">
+            16x más veloz para NO recargar apps... pero no acelera el CPU
+          </div>
+        </section>
+
+        <!-- STATION 3: Mito vs Realidad Verdict -->
+        <section id="station-3" class="dm-card station">
+          <h2 class="dm-title" style="font-size: 56px; color: var(--dm-yellow);">
+            VEREDICTO FINAL
+          </h2>
+
+          <div id="verdict-mito" class="verdict-box verdict-box--mito">
+            <span class="dm-badge dm-badge--mito" style="font-size: 26px; padding: 6px 20px;">MITO ✗</span>
+            <p class="verdict-text">“Más RAM duplica la velocidad de tus juegos y apps”</p>
+          </div>
+
+          <div id="verdict-real" class="verdict-box verdict-box--realidad">
+            <span class="dm-badge dm-badge--realidad" style="font-size: 26px; padding: 6px 20px;">REALIDAD ✓</span>
+            <p class="verdict-text">Evita cierres en segundo plano; el <span class="accent-yellow">chip</span> marca la velocidad</p>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Safe-Zone Burned-in Word-by-Word Captions -->
+    <div id="captions" class="dm-caption-bar"></div>
+  </div>
+
+  <script src="/engine/web/motion.js"></script>
+  <script>
+    (function () {
+      var M = window.Motion;
+      var worldEl = document.getElementById('world');
+      var tiltEl = document.getElementById('camera-tilt');
+      var bgEl = document.getElementById('parallax-grid');
+
+      var st1 = document.getElementById('station-1');
+      var st2 = document.getElementById('station-2');
+      var st3 = document.getElementById('station-3');
+      var bus1 = document.getElementById('bus-1');
+      var bus2 = document.getElementById('bus-2');
+      var pulseA = document.getElementById('pulse-a');
+      var pulseB = document.getElementById('pulse-b');
+      var valRam = document.getElementById('val-ram');
+      var valUfs = document.getElementById('val-ufs');
+      var barRam = document.getElementById('bar-ram');
+      var barUfs = document.getElementById('bar-ufs');
+      var handNote = document.getElementById('hand-note');
+      var vMito = document.getElementById('verdict-mito');
+      var vReal = document.getElementById('verdict-real');
+
+      // Continuous camera keyframes across spaced non-overlapping stations
+      var camera = new M.CameraRig([
+        { t: 0.00, x: 600,  y: 960,  scale: 1.00, tiltX: 0.0,  tiltY: 0.0 },
+        { t: 1.85, x: 600,  y: 960,  scale: 1.03, tiltX: 0.3,  tiltY: -0.6, ease: M.easeInOutCubic },
+        { t: 2.32, x: 1425, y: 960,  scale: 0.80, tiltX: 0.8,  tiltY: -2.0, ease: M.easeInOutCubic },
+        { t: 2.80, x: 2250, y: 960,  scale: 1.00, tiltX: 0.0,  tiltY: 0.0,  ease: M.easeInOutCubic },
+        { t: 4.40, x: 2250, y: 960,  scale: 1.02, tiltX: -0.3, tiltY: 0.4,  ease: M.easeInOutCubic },
+        { t: 4.82, x: 2250, y: 2005, scale: 0.78, tiltX: 2.0,  tiltY: 0.8,  ease: M.easeInOutCubic },
+        { t: 5.25, x: 2250, y: 3050, scale: 1.00, tiltX: 0.0,  tiltY: 0.0,  ease: M.easeInOutCubic },
+        { t: 7.00, x: 2250, y: 3050, scale: 1.04, tiltX: 0.0,  tiltY: 0.0,  ease: M.easeOutCubic }
+      ], { width: 1080, height: 1920 });
+
+      var words = [
+        { word: '¿Más', start: 0.10, end: 0.38 },
+        { word: 'RAM', start: 0.38, end: 0.72 },
+        { word: 'hace', start: 0.72, end: 0.96 },
+        { word: 'más', start: 0.96, end: 1.20 },
+        { word: 'rápido', start: 1.20, end: 1.56 },
+        { word: 'tu', start: 1.56, end: 1.72 },
+        { word: 'celular?', start: 1.72, end: 2.15 },
+        { word: 'La', start: 2.40, end: 2.58 },
+        { word: 'RAM', start: 2.58, end: 2.95 },
+        { word: 'mueve', start: 2.95, end: 3.30 },
+        { word: 'datos', start: 3.30, end: 3.68 },
+        { word: '16x', start: 3.68, end: 4.10 },
+        { word: 'más', start: 4.10, end: 4.35 },
+        { word: 'rápido.', start: 4.35, end: 4.75 },
+        { word: 'Pero', start: 5.05, end: 5.32 },
+        { word: 'el', start: 5.32, end: 5.48 },
+        { word: 'chip', start: 5.48, end: 5.88 },
+        { word: 'manda.', start: 5.88, end: 6.75 }
+      ];
+
+      var captions = new M.CaptionOverlay(document.getElementById('captions'), words);
+
+      M.defineScene({
+        duration: 7.0,
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        render: function (t) {
+          var cam = camera.apply(worldEl, t, tiltEl);
+          camera.applyParallax(bgEl, cam, 0.22);
+
+          var cycA = (t * 0.95) % 1;
+          var cycB = ((t * 0.95) + 0.5) % 1;
+          pulseA.setAttribute('cx', String(M.lerp(225, 415, cycA)));
+          pulseB.setAttribute('cx', String(M.lerp(415, 225, cycB)));
+
+          var s1Pop = M.lerp(0.95, 1.0, M.spring(t + 0.06, { stiffness: 220, damping: 18 }));
+          st1.style.transform = 'scale(' + s1Pop.toFixed(4) + ')';
+
+          M.drawPath(bus1, M.segment(t, 1.85, 2.75, M.easeInOutCubic));
+          M.drawPath(bus2, M.segment(t, 4.40, 5.20, M.easeInOutCubic));
+
+          var s2Reveal = M.spring(t - 2.35, { stiffness: 170, damping: 20 });
+          st2.style.opacity = String(M.clamp(s2Reveal * 1.4, 0.15, 1));
+
+          var pRam = M.segment(t, 2.70, 3.65, M.easeOutCubic);
+          var pUfs = M.segment(t, 2.95, 3.85, M.easeOutCubic);
+          barRam.style.width = (pRam * 96).toFixed(1) + '%';
+          barUfs.style.width = (pUfs * 14).toFixed(1) + '%';
+          valRam.textContent = M.counter(t, 2.70, 0.95, 0, 68.0, 1) + ' GB/s';
+          valUfs.textContent = M.counter(t, 2.95, 0.90, 0, 4.2, 1) + ' GB/s';
+
+          var noteP = M.spring(t - 3.45, { stiffness: 190, damping: 18 });
+          handNote.style.opacity = String(M.clamp(noteP, 0, 1));
+          handNote.style.transform = 'translateY(' + M.lerp(18, 0, M.clamp(noteP, 0, 1.15)).toFixed(1) + 'px)';
+
+          var s3In = M.spring(t - 4.85, { stiffness: 180, damping: 20 });
+          st3.style.opacity = String(M.clamp(s3In * 1.5, 0.15, 1));
+
+          var realIn = M.spring(t - 5.25, { stiffness: 200, damping: 17 });
+          vMito.style.opacity = String(M.lerp(1.0, 0.62, M.clamp(realIn, 0, 1)));
+          vReal.style.opacity = String(M.clamp(realIn, 0, 1));
+          vReal.style.transform = 'scale(' + M.lerp(0.92, 1.0, M.clamp(realIn, 0, 1.1)).toFixed(4) + ')';
+
+          captions.render(t);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

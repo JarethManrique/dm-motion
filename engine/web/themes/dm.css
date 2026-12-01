@@ -1,0 +1,216 @@
+@font-face {
+  font-family: 'Oswald';
+  src: url('/assets/fonts/Oswald.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Kalam';
+  src: url('/assets/fonts/Kalam-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
+:root {
+  --dm-bg: #071124;
+  --dm-bg-deep: #040915;
+  --dm-yellow: #F5C428;
+  --dm-white: #ECF0F2;
+  --dm-muted: #93A7C7;
+  --dm-green: #5FD278;
+  --dm-cyan: #38D9D9;
+  --dm-red: #FF5A5F;
+  --dm-card: rgba(11, 24, 48, 0.88);
+  --dm-border: rgba(56, 217, 217, 0.28);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  animation: none !important;
+  transition: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--dm-bg-deep);
+  color: var(--dm-white);
+  font-family: 'Oswald', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+body.transparent-bg {
+  background: transparent !important;
+}
+
+.dm-stage {
+  position: relative;
+  width: 1080px;
+  height: 1920px;
+  overflow: hidden;
+  perspective: 1600px;
+  perspective-origin: 50% 50%;
+  background: radial-gradient(circle at 50% 35%, #0e2144 0%, #071124 55%, #040915 100%);
+}
+
+body.transparent-bg .dm-stage {
+  background: transparent;
+}
+
+.dm-parallax-bg {
+  position: absolute;
+  inset: -400px;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(56, 217, 217, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 217, 217, 0.06) 1px, transparent 1px);
+  background-size: 90px 90px;
+  will-change: transform;
+}
+
+.dm-camera-tilt {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.dm-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.dm-brand-tag {
+  position: absolute;
+  top: 255px;
+  left: 56px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border-radius: 14px;
+  background: rgba(4, 9, 21, 0.78);
+  border: 2px solid rgba(245, 196, 40, 0.45);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.dm-brand-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--dm-yellow);
+  box-shadow: 0 0 14px var(--dm-yellow);
+}
+
+.dm-brand-text {
+  font-family: 'Oswald', sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--dm-white);
+}
+
+.dm-brand-text span {
+  color: var(--dm-yellow);
+}
+
+.dm-card {
+  background: var(--dm-card);
+  border: 2px solid var(--dm-border);
+  border-radius: 28px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.dm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 26px;
+  border-radius: 999px;
+  font-family: 'Oswald', sans-serif;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 2.4px;
+  text-transform: uppercase;
+}
+
+.dm-badge--mito {
+  background: rgba(255, 90, 95, 0.16);
+  border: 2px solid var(--dm-red);
+  color: #FF8E92;
+  box-shadow: 0 0 26px rgba(255, 90, 95, 0.28);
+}
+
+.dm-badge--realidad {
+  background: rgba(95, 210, 120, 0.16);
+  border: 2px solid var(--dm-green);
+  color: #8CF09E;
+  box-shadow: 0 0 26px rgba(95, 210, 120, 0.28);
+}
+
+.dm-title {
+  font-family: 'Oswald', sans-serif;
+  font-weight: 700;
+  line-height: 1.04;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.dm-hand {
+  font-family: 'Kalam', cursive;
+  font-weight: 700;
+}
+
+.dm-caption-bar {
+  position: absolute;
+  left: 64px;
+  right: 170px; /* Keep clear of right TikTok/Reels button column (x: 930..1079) */
+  top: 1390px;
+  min-height: 150px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  padding: 16px 26px;
+  border-radius: 24px;
+  background: rgba(4, 9, 21, 0.82);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6);
+  text-align: center;
+}
+
+.dm-caption-word {
+  display: inline-block;
+  font-family: 'Oswald', sans-serif;
+  font-size: 54px;
+  font-weight: 700;
+  line-height: 1.12;
+  text-transform: uppercase;
+  color: rgba(236, 240, 242, 0.78);
+  text-shadow: 0 4px 12px rgba(0, 0, 0, 0.85);
+}
+
+.dm-caption-word--past {
+  color: rgba(236, 240, 242, 0.92);
+}
+
+.dm-caption-word--active {
+  color: var(--dm-yellow);
+  transform: scale(1.1);
+  text-shadow: 0 0 22px rgba(245, 196, 40, 0.45), 0 4px 12px rgba(0, 0, 0, 0.9);
+}
