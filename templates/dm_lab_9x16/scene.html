@@ -458,7 +458,7 @@
         { word: 'manda.', start: 5.88, end: 6.75 }
       ];
 
-      var captions = new M.CaptionOverlay(document.getElementById('captions'), words);
+      var captions = M.loadCaptions(document.getElementById('captions'), words);
 
       M.defineScene({
         duration: 7.0,

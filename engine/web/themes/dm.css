@@ -216,3 +216,8 @@ body.transparent-bg .dm-stage {
   transform: scale(1.1);
   text-shadow: 0 0 22px rgba(245, 196, 40, 0.45), 0 4px 12px rgba(0, 0, 0, 0.9);
 }
+
+body.hide-captions .dm-caption-bar,
+body.hide-captions .lab-caption-floating {
+  display: none !important;
+}

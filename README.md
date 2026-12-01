@@ -33,6 +33,12 @@ Renderizar en calidad final híbrida (clip real en gancho + transición a grafit
 C:\Users\Jareth\AppData\Local\Python\bin\python.exe engine/render.py templates/dm_lab_9x16/scene.html --out output/demo_dm_lab_9x16.mp4 --bg-video hook_real.mp4 --bg-start 1.0 --bg-end 2.55 --bg-fade 0.55 --bg-fallback-color "#111214" --sfx-json templates/dm_lab_9x16/sfx.json --shutter-samples 5 --shutter-angle 105
 ```
 
+Renderizar una escena externa de episodio (cargando subtítulos Whisper, voz, SFX, clip real y portada sin subtítulos):
+
+```powershell
+C:\Users\Jareth\AppData\Local\Python\bin\python.exe engine/render.py ..\..\Desmenuzando` Mitos\02_Videos\mi-episodio\04_proyecto\scene.html --out ..\..\Desmenuzando` Mitos\02_Videos\mi-episodio\05_exportados\DM_tema_FINAL_9x16.mp4 --audio voz.wav --captions tiempos_por_palabra.json --sfx-json sfx.json --bg-video hook_real.mp4 --bg-start 0 --bg-end 3.5 --cover-at 0.5 --cover-out DM_tema_portada.jpg --shutter-samples 5 --shutter-angle 105
+```
+
 Exportar fotogramas clave sueltos sin renderizar video:
 
 ```powershell

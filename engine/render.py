@@ -3,15 +3,17 @@ from __future__ import annotations
 
 import argparse
 import base64
-import functools
 import http.server
+import json
 import os
+import posixpath
 import socketserver
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 from pathlib import Path
 
 import cv2
@@ -21,26 +23,82 @@ from playwright.sync_api import sync_playwright
 
 try:
     from engine.audio import build_sfx_track_from_json, mix_audio_to_video
+    from engine.inspect_video import _draw_safe_zones_overlay
 except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from engine.audio import build_sfx_track_from_json, mix_audio_to_video
+    from engine.inspect_video import _draw_safe_zones_overlay
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
-class _QuietHTTPHandler(http.server.SimpleHTTPRequestHandler):
+def _load_normalized_captions(captions_path: str | None) -> bytes:
+    if not captions_path:
+        return b"[]"
+    raw = json.loads(Path(captions_path).read_text(encoding="utf-8"))
+    if isinstance(raw, dict) and "words" in raw:
+        raw = raw["words"]
+    norm: list[dict] = []
+    for item in raw:
+        if isinstance(item, (list, tuple)) and len(item) >= 3:
+            norm.append({"start": float(item[0]), "end": float(item[1]), "word": str(item[2]).strip()})
+        elif isinstance(item, dict) and "word" in item:
+            norm.append({
+                "start": float(item.get("start", 0.0)),
+                "end": float(item.get("end", 0.0)),
+                "word": str(item["word"]).strip(),
+            })
+    return json.dumps(norm, ensure_ascii=False).encode("utf-8")
+
+
+class _EngineHTTPHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, format: str, *args: object) -> None:
         return
+
+    def do_GET(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/__captions.json":
+            data: bytes = getattr(self.server, "captions_bytes", b"[]")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        super().do_GET()
+
+    def translate_path(self, path: str) -> str:
+        clean = urllib.parse.unquote(urllib.parse.urlparse(path).path)
+        clean = posixpath.normpath(clean)
+        scene_dir: Path | None = getattr(self.server, "scene_dir", None)
+        if scene_dir is not None and (clean == "/scene" or clean.startswith("/scene/")):
+            rel = clean[len("/scene"):].lstrip("/")
+            base = scene_dir
+        else:
+            rel = clean.lstrip("/")
+            base = Path(self.directory)
+        parts = [p for p in rel.split("/") if p and p not in (".", "..")]
+        target = base.joinpath(*parts) if parts else base
+        return str(target)
 
 
 class _ThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
 
 
-def _start_local_server(root_dir: Path) -> tuple[_ThreadingHTTPServer, int]:
-    handler = functools.partial(_QuietHTTPHandler, directory=str(root_dir))
-    server = _ThreadingHTTPServer(("127.0.0.1", 0), handler)
+def _start_local_server(
+    repo_root: Path,
+    scene_dir: Path | None = None,
+    captions_bytes: bytes = b"[]",
+) -> tuple[_ThreadingHTTPServer, int]:
+    def handler_factory(*args, **kwargs):
+        return _EngineHTTPHandler(*args, directory=str(repo_root), **kwargs)
+
+    server = _ThreadingHTTPServer(("127.0.0.1", 0), handler_factory)
+    server.scene_dir = scene_dir  # type: ignore[attr-defined]
+    server.captions_bytes = captions_bytes  # type: ignore[attr-defined]
     port = server.server_address[1]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -116,8 +174,11 @@ def render_scene(
     audio_path: str | None = None,
     sfx_json: str | None = None,
     music_path: str | None = None,
+    captions_path: str | None = None,
     stills: list[float] | None = None,
     stills_dir: str | None = None,
+    cover_out: str | None = None,
+    cover_at: float = 0.5,
 ) -> None:
     scene_abs = Path(scene_path).resolve()
     if not scene_abs.exists():
@@ -125,12 +186,13 @@ def render_scene(
 
     try:
         rel_url = scene_abs.relative_to(REPO_ROOT).as_posix()
-        serve_root = REPO_ROOT
+        scene_dir: Path | None = None
     except ValueError:
-        serve_root = scene_abs.parent
-        rel_url = scene_abs.name
+        scene_dir = scene_abs.parent
+        rel_url = f"scene/{scene_abs.name}"
 
-    server, port = _start_local_server(serve_root)
+    captions_bytes = _load_normalized_captions(captions_path)
+    server, port = _start_local_server(REPO_ROOT, scene_dir=scene_dir, captions_bytes=captions_bytes)
     url = f"http://127.0.0.1:{port}/{rel_url}"
     if query:
         url += ("&" if "?" in url else "?") + query.lstrip("?")
@@ -242,6 +304,26 @@ def render_scene(
                 fg_a = (fg[:, :, 3:4].astype(np.float32)) / 255.0
                 comp = fg_rgb * fg_a + base * (1.0 - fg_a)
                 return np.clip(comp, 0, 255).astype(np.uint8)
+
+            if cover_out:
+                cover_p = Path(cover_out).resolve()
+                cover_p.parent.mkdir(parents=True, exist_ok=True)
+                page.evaluate("document.body.classList.add('hide-captions');")
+                cover_frame = render_composited(float(cover_at))
+                ok_c, enc_c = cv2.imencode(".jpg", cover_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 94])
+                if not ok_c:
+                    raise RuntimeError("Failed encoding cover JPEG.")
+                cover_p.write_bytes(enc_c.tobytes())
+                zonas_frame = _draw_safe_zones_overlay(
+                    cv2.resize(cover_frame, (540, 960), interpolation=cv2.INTER_AREA),
+                    f"portada t={cover_at:.2f}s",
+                )
+                zonas_p = cover_p.with_name(cover_p.stem + "_zonas.jpg")
+                ok_z, enc_z = cv2.imencode(".jpg", zonas_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
+                if ok_z:
+                    zonas_p.write_bytes(enc_z.tobytes())
+                page.evaluate("document.body.classList.remove('hide-captions');")
+                print(f"[cover] saved {cover_p} (+ {zonas_p.name})")
 
             if stills:
                 out_stills = Path(stills_dir or "output/stills")
@@ -363,8 +445,11 @@ def main() -> None:
     ap.add_argument("--audio", help="Optional voiceover track (preserved at 1.00x)")
     ap.add_argument("--sfx-json", help="Optional JSON SFX cue sheet")
     ap.add_argument("--music", help="Optional background music track")
+    ap.add_argument("--captions", default=None, help="Optional Whisper JSON (tiempos_por_palabra.json)")
     ap.add_argument("--stills", help="Comma-separated timestamps in seconds for PNG snapshots")
     ap.add_argument("--stills-dir", default="output/stills")
+    ap.add_argument("--cover-out", default=None, help="Optional JPEG thumbnail output without captions")
+    ap.add_argument("--cover-at", type=float, default=0.5, help="Timestamp in seconds for cover snapshot")
     args = ap.parse_args()
 
     width, height, fps, shutter = args.width, args.height, args.fps, args.shutter_samples
@@ -372,8 +457,8 @@ def main() -> None:
         width, height, fps, shutter = 540, 960, 15, 1
 
     stills_list = [float(x.strip()) for x in args.stills.split(",") if x.strip()] if args.stills else None
-    if not args.out and not stills_list:
-        ap.error("Specify --out and/or --stills.")
+    if not args.out and not stills_list and not args.cover_out:
+        ap.error("Specify --out, --stills, and/or --cover-out.")
 
     render_scene(
         scene_path=args.scene,
@@ -394,8 +479,11 @@ def main() -> None:
         audio_path=args.audio,
         sfx_json=args.sfx_json,
         music_path=args.music,
+        captions_path=args.captions,
         stills=stills_list,
         stills_dir=args.stills_dir,
+        cover_out=args.cover_out,
+        cover_at=args.cover_at,
     )
 
 

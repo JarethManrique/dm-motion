@@ -195,13 +195,55 @@
 
   /**
    * Word-by-word dynamic caption renderer from Whisper-compatible word timestamps.
-   * Input format: [{ word: string, start: number, end: number }, ...]
+   * Accepts [{ word, start, end }, ...] or [[start, end, word], ...].
    */
+  function _normalizeWords(list) {
+    if (!Array.isArray(list)) return [];
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i];
+      if (!item) continue;
+      if (Array.isArray(item) && item.length >= 3) {
+        out.push({ start: Number(item[0]), end: Number(item[1]), word: String(item[2]).trim() });
+      } else if (typeof item === 'object' && item.word) {
+        out.push({ start: Number(item.start || 0), end: Number(item.end || 0), word: String(item.word).trim() });
+      }
+    }
+    return out;
+  }
+
   function CaptionOverlay(containerEl, words, opts) {
     this.el = containerEl;
-    this.words = words || [];
+    this.words = _normalizeWords(words);
     this.opts = Object.assign({ maxWordsPerGroup: 3, maxGapSec: 0.45 }, opts || {});
     this.groups = this._buildGroups();
+  }
+
+  CaptionOverlay.prototype.setWords = function (words) {
+    this.words = _normalizeWords(words);
+    this.groups = this._buildGroups();
+  };
+
+  var _pendingAssets = [];
+
+  function loadCaptions(containerEl, fallbackWords, opts) {
+    var overlay = new CaptionOverlay(containerEl, fallbackWords || [], opts);
+    if (typeof fetch === 'function') {
+      var p = fetch('/__captions.json', { cache: 'no-store' })
+        .then(function (res) {
+          return res.ok ? res.json() : [];
+        })
+        .then(function (data) {
+          if (Array.isArray(data) && data.length > 0) {
+            overlay.setWords(data);
+          }
+        })
+        .catch(function () {
+          // Keep fallbackWords when opened statically without server endpoint
+        });
+      _pendingAssets.push(p);
+    }
+    return overlay;
   }
 
   CaptionOverlay.prototype._buildGroups = function () {
@@ -290,11 +332,13 @@
     };
 
     var markReady = function () {
-      try {
-        scene.render(0);
-      } finally {
-        global.__READY__ = true;
-      }
+      Promise.all(_pendingAssets).finally(function () {
+        try {
+          scene.render(0);
+        } finally {
+          global.__READY__ = true;
+        }
+      });
     };
 
     if (document.fonts && document.fonts.ready) {
@@ -326,6 +370,7 @@
     drawPath: drawPath,
     CameraRig: CameraRig,
     CaptionOverlay: CaptionOverlay,
+    loadCaptions: loadCaptions,
     defineScene: defineScene,
   };
 })(window);

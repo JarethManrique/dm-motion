@@ -207,3 +207,8 @@ body.paper-active .lab-caption-floating .dm-caption-word {
 body.paper-active .lab-caption-floating .dm-caption-word--active {
   color: var(--lab-accent);
 }
+
+body.hide-captions .lab-caption-floating,
+body.hide-captions .dm-caption-bar {
+  display: none !important;
+}
